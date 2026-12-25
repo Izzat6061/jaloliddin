@@ -2,8 +2,11 @@
 'use strict';
 (()=>{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
   if(typeof screen!=='undefined'&&screen.orientation&&screen.orientation.lock) try{ screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
-  async function rest(){ try{ const L=await PACK.js('/_list'); if(!L) return; for(const i of await PACK.need(L)){ if(L.packs[i].lazy) continue; await PACK.get(L,i); await new Promise(r=>setTimeout(r,1500)); } }catch(e){ setTimeout(rest,60000); } }
-  setTimeout(rest,20000); })();
+  addEventListener('beforeinstallprompt',e=>e.preventDefault());
+  /* остальное докачивает служба в отдельном потоке, по одной пачке, с передышкой; игра этого не чувствует */
+  const ask=i=>new Promise((ok,no)=>{ const w=navigator.serviceWorker.controller; if(!w) return no(new Error('sw')); const c=new MessageChannel(), t=setTimeout(()=>no(new Error('slow')),180000); c.port1.onmessage=e=>{ clearTimeout(t); e.data.ok?ok():no(new Error(e.data.err)); }; w.postMessage({pack:i},[c.port2]); });
+  async function rest(){ try{ const L=await PACK.js('/_list'); if(!L) return; for(const i of await PACK.need(L)){ if(L.packs[i].lazy) continue; await ask(i); await new Promise(r=>setTimeout(r,4000)); } }catch(e){ setTimeout(rest,60000); } }
+  setTimeout(rest,15000); })();
 /* Сохранение в файл: очистка браузера его не трогает. Две кнопки в настройках игры */
 (()=>{ if(typeof settingsSheet!=='function'||typeof SAVE_KEY==='undefined') return;
   const W={uz:{h:'O‘yinni faylga saqlash',a:'Saqlash',b:'Qaytarish',ok:'Fayl «Yuklab olishlar»da',ask:'Hozirgi o‘yin o‘rniga fayldagi o‘yin qo‘yilsinmi?',no:'Bu fayl to‘g‘ri kelmaydi'},ru:{h:'Сохранить игру в файл',a:'Сохранить',b:'Вернуть',ok:'Файл в «Загрузках»',ask:'Заменить текущую игру игрой из файла?',no:'Этот файл не подходит'},en:{h:'Save the game to a file',a:'Save',b:'Restore',ok:'The file is in Downloads',ask:'Replace the current game with the one from the file?',no:'This file does not fit'}}[LANG];
