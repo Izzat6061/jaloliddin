@@ -1,0 +1,14 @@
+@font-face{font-family:H;font-weight:700;font-display:swap;src:url(/jaloliddin/fonts/h-c.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:H;font-weight:700;font-display:swap;src:url(/jaloliddin/fonts/h-l.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:B;font-weight:400 600;font-display:swap;src:url(/jaloliddin/fonts/b5-c.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:B;font-weight:400 600;font-display:swap;src:url(/jaloliddin/fonts/b5-l.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:B;font-weight:700 900;font-display:swap;src:url(/jaloliddin/fonts/b8-c.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:B;font-weight:700 900;font-display:swap;src:url(/jaloliddin/fonts/b8-l.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F}
+:root{color-scheme:dark;--g:#e9c97c;--d:#0e0a07}*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html{background:var(--d);-webkit-text-size-adjust:100%}body{font:500 18px/1.4 B,system-ui,sans-serif;color:#f1e6cf;-webkit-tap-highlight-color:transparent}
+button,a.btn{font:700 24px/1 H,serif;color:#fff4d8;border:2px solid #dcb45e;border-radius:12px;background:linear-gradient(#a82a39,#74141f);padding:21px 34px 17px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center;touch-action:manipulation}
+button:active,a.btn:active{filter:brightness(1.18)}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #7fd6cf;outline-offset:3px}button:disabled{opacity:.6}
+.two{background:#14322f;border-color:#3f8f86}.sm{font-size:18px;padding:13px 18px 10px;border-radius:10px}
+.lg{display:flex;gap:4px}.lg button{font:700 15px/1 B;background:none;border:0;color:#cdbf9f;padding:14px 10px}.lg .on{color:var(--g);box-shadow:inset 0 -2px var(--g)}
+h1{font:700 clamp(50px,13vw,104px)/.95 H,serif;background:linear-gradient(#fff3cc,#e2b75a 60%,#b9822f);-webkit-background-clip:text;background-clip:text;color:transparent;padding-top:.1em}h1+p{font:700 clamp(19px,4.9vw,38px)/1 H,serif;letter-spacing:.34em;color:#ecdcb4;margin-top:4px}
+.price{font:700 25px/1.2 H,serif;color:var(--g)}.dim{color:#bdb096;font-size:16px}

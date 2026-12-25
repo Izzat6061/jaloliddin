@@ -1,0 +1,11 @@
+/* Служба игры: после установки всё берётся из памяти телефона, интернет не нужен. */
+'use strict'; importScripts('/jaloliddin/pack.js');
+const SHELL='shell-8fdaac056f', FILES=['/jaloliddin/','/jaloliddin/app/','/jaloliddin/app/app.js','/jaloliddin/bosh.js','/jaloliddin/web.js','/jaloliddin/pack.js','/jaloliddin/tr.js','/jaloliddin/style.css','/jaloliddin/manifest.webmanifest','/jaloliddin/img/bosh.jpg','/jaloliddin/img/i192.png','/jaloliddin/fonts/h-l.woff2','/jaloliddin/fonts/h-c.woff2','/jaloliddin/fonts/b5-l.woff2','/jaloliddin/fonts/b5-c.woff2','/jaloliddin/fonts/b8-l.woff2','/jaloliddin/fonts/b8-c.woff2'];
+addEventListener('install',e=>e.waitUntil(caches.open(SHELL).then(c=>c.addAll(FILES)).then(()=>skipWaiting())));
+addEventListener('activate',e=>e.waitUntil((async()=>{ for(const k of await caches.keys()) if(k.startsWith('shell-')&&k!==SHELL) await caches.delete(k); await clients.claim(); })()));
+const busy=new Map();
+async function game(req,url){ const f=decodeURIComponent(url.pathname.slice('/jaloliddin/g/'.length))||'index.html', c=await PACK.open(); let r=await c.match('/jaloliddin/g/'+f); if(r) return r;
+  try{ const L=await PACK.js('/_list'), i=L&&L.m[f]; if(!L&&req.mode==='navigate') return Response.redirect('/jaloliddin/app/',302); if(i===undefined||i===null) return new Response('',{status:404}); if(!busy.has(i)) busy.set(i,PACK.get(L,i).finally(()=>busy.delete(i))); await busy.get(i); r=await c.match('/jaloliddin/g/'+f); if(r) return r; }catch(e){} return new Response('',{status:503}); }
+async function shell(req,url){ const c=await caches.open(SHELL), key=req.mode==='navigate'?url.pathname:req; try{ const s=new AbortController(), t=setTimeout(()=>s.abort(),4000), r=await fetch(req,{signal:s.signal}); clearTimeout(t); return r; }catch(e){ return await c.match(key,{ignoreSearch:true})||new Response('',{status:503}); } }
+addEventListener('fetch',e=>{ const u=new URL(e.request.url); if(u.origin!==location.origin||e.request.method!=='GET') return; if(u.pathname.startsWith('/jaloliddin/g/')) return e.respondWith(game(e.request,u)); if(u.pathname.startsWith('/jaloliddin/p/')) return;
+  if(u.pathname.startsWith('/jaloliddin/fonts/')||u.pathname.startsWith('/jaloliddin/img/')) return e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))); e.respondWith(shell(e.request,u)); });

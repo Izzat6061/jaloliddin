@@ -1,0 +1,13 @@
+'use strict';
+const see=id=>{ for(const s of ['sLoad','sErr']) $(s).hidden=s!==id; }; let why='';
+const fail=k=>{ why=k; $('err').textContent=t(k); see('sErr'); }, play=()=>{ if(!localStorage.getItem('jalal.lang')) localStorage.setItem('jalal.lang',LG); location.replace('/jaloliddin/g/index.html'); };
+async function start(){ if(!('serviceWorker' in navigator)||!('caches' in self)||typeof DecompressionStream==='undefined') return fail('old');
+  if(IOS&&!APP&&!/[?&]brauzer/.test(location.search)) return location.replace('/jaloliddin/');
+  navigator.serviceWorker.register('/jaloliddin/sw.js').catch(()=>{}); load(!!await PACK.js('/_ready')); }
+/* скачивается только то, чего ещё нет или что изменилось */
+async function load(quick){ let L; try{ L=await Promise.race([PACK.list(),new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),quick?3000:15000))]); }catch(e){ if(quick) return play(); return fail('net'); }
+  try{ const all=await PACK.need(L), Q=all.filter(i=>L.packs[i].first); if(Q.length){ see('sLoad'); const sum=L.packs.filter(p=>p.first).reduce((s,p)=>s+p.z,0), todo=Q.reduce((s,i)=>s+L.packs[i].z,0); let got=quick?0:sum-todo; const base=quick?todo:sum, step=b=>{ got+=b; const k=Math.min(99,Math.floor(got/base*100)); $('pc').textContent=k+'%'; $('bar').style.width=k+'%'; }; step(0); if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+      for(let q=0;q<Q.length;q++) for(let a=0;;a++){ const at=got; try{ await PACK.get(L,Q[q],step); break; }catch(e){ got=at; if(a>=3||e.name==='QuotaExceededError') throw e; await new Promise(r=>setTimeout(r,1500*(a+1))); } } }
+    await PACK.put('/_list',L); await PACK.put('/_ready',L.v); if(Q.length) PACK.clean(L).catch(()=>{}); await navigator.serviceWorker.ready; if(!navigator.serviceWorker.controller) await new Promise(r=>{ navigator.serviceWorker.addEventListener('controllerchange',r,{once:true}); setTimeout(r,3000); }); play();
+  }catch(e){ fail(e.name==='QuotaExceededError'?'room':'net'); } }
+$('re').onclick=()=>{ see(''); start(); }; langs(()=>{ if(!$('sErr').hidden) $('err').textContent=t(why); }); start();
