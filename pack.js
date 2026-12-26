@@ -16,6 +16,8 @@ async function gunzip(s){
       while(k<15){ b|=s[p++]<<k; k+=8; } q=U[b&V]; l=q&15; y=q>>4; b>>>=l; k-=l; let d=DB[y]; const x=DX[y]; if(x) d+=bits(x); for(let a=n-d;c--;) o[n++]=o[a++]; }
     if(performance.now()-brk>40){ await new Promise(r=>setTimeout(r,0)); brk=performance.now(); } }
   if(n!==o.length) throw new Error('gzip'); return o; }
+/* отработанные байты отдают память сразу: сборщик мусора на телефоне не успевает */
+const free=v=>{ const b=v&&v.buffer; if(b&&b.byteLength===v.byteLength&&b.transfer) try{ b.transfer(0); }catch(e){} };
 const PACK=(()=>{ const N='game', open=()=>caches.open(N), js=async k=>{ const r=await (await open()).match(k); return r?r.json():null; }, put=async(k,v)=>(await open()).put(k,new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}}));
   const list=async()=>{ const r=await fetch('/jaloliddin/p/list.json',{cache:'no-store'}); if(!r.ok) throw Object.assign(new Error('list'),{status:r.status}); return r.json(); };
   /* пачка i: скачать, распаковать, разложить */
@@ -33,9 +35,9 @@ const PACK=(()=>{ const N='game', open=()=>caches.open(N), js=async k=>{ const r
   const soon=(q,ms)=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(new Error('jim')),ms); q.then(v=>{ clearTimeout(t); ok(v); },e=>{ clearTimeout(t); no(e); }); });
   async function zip(L,i,step,say){ const p=L.packs[i], z=new Uint8Array(p.z); let n=0;
     for(let a=0;;a++){ const was=n, c=new AbortController(); try{ const r=await soon(fetch('/jaloliddin/p/'+p.f,n?{signal:c.signal,cache:'no-store',headers:{Range:'bytes='+n+'-'}}:{signal:c.signal,cache:a?'reload':'force-cache'}),20000); if(!r.ok) throw Object.assign(new Error('pack'),{status:r.status}); if(n&&r.status!==206){ step(-n); n=0; }
-        const put=v=>{ if(n+v.length>z.length) throw new Error('size'); z.set(v,n); n+=v.length; step(v.length); }; if(r.body&&r.body.getReader){ const R=r.body.getReader(); while(n<z.length){ const {done,value}=await soon(R.read(),15000); if(done) break; put(value); } } else put(new Uint8Array(await soon(r.arrayBuffer(),90000)));
+        const put=v=>{ if(n+v.length>z.length) throw new Error('size'); z.set(v,n); n+=v.length; step(v.length); free(v); }; if(r.body&&r.body.getReader){ const R=r.body.getReader(); while(n<z.length){ const {done,value}=await soon(R.read(),15000); if(done) break; put(value); } } else put(new Uint8Array(await soon(r.arrayBuffer(),90000)));
         if(n!==z.length) throw new Error('size'); c.abort(); return z; }catch(e){ c.abort(); if(e.message==='size'&&n>=z.length){ step(-n); n=0; } if(n>was) a=0; if(a>=4) throw e; say('q'+(a+1)); await new Promise(r=>setTimeout(r,800*(a+1))); } } }
-  async function unzip(z){ if(typeof DecompressionStream!=='undefined') try{ const d=new DecompressionStream('gzip'), w=d.writable.getWriter(); w.write(z).catch(()=>{}); w.close().catch(()=>{}); return new Uint8Array(await soon(new Response(d.readable).arrayBuffer(),12000)); }catch(e){} return gunzip(z); }
+  async function unzip(z){ if(typeof DecompressionStream!=='undefined') try{ const d=new DecompressionStream('gzip'), w=d.writable.getWriter(); w.write(z).catch(()=>{}); w.close().catch(()=>{}); const R=d.readable.getReader(), e=z.length, o=new Uint8Array((z[e-4]|z[e-3]<<8|z[e-2]<<16|z[e-1]<<24)>>>0); let n=0; for(;;){ const {done,value}=await soon(R.read(),12000); if(done) break; o.set(value,n); n+=value.length; free(value); } if(n!==o.length) throw new Error('gzip'); return o; }catch(e){} return gunzip(z); }
   /* распакованная пачка по файлам: [имя, байты, вид] */
   function split(u){ const n=new DataView(u.buffer,u.byteOffset,4).getUint32(0), head=JSON.parse(new TextDecoder().decode(u.subarray(4,4+n))), J=[]; let at=4+n; for(const [f,size,type] of head){ J.push([f,u.subarray(at,at+size),type]); at+=size; } if(at!==u.length) throw new Error('size'); return J; }
   return {open,js,put,list,raw,get,need,clean,soon,zip,unzip,split,del:async k=>(await open()).delete(k)}; })();
