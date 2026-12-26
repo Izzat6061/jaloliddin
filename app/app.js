@@ -2,7 +2,7 @@
 addEventListener('beforeinstallprompt',e=>e.preventDefault());
 const see=id=>{ for(const s of ['sLoad','sErr']) $(s).hidden=s!==id; }; let why='';
 const fail=k=>{ why=k; $('err').textContent=t(k); see('sErr'); }, play=()=>{ if(!localStorage.getItem('jalal.lang')) localStorage.setItem('jalal.lang',LG); IOS?stageOn('/jaloliddin/g/index.html'):location.replace('/jaloliddin/g/index.html'); };
-async function start(){ if(!document.createElement('canvas').getContext('webgl2')) return fail('old');
+async function start(){ { const g=document.createElement('canvas').getContext('webgl2'); if(!g) return fail('old'); const x=g.getExtension('WEBGL_lose_context'); if(x) x.loseContext(); }
   let ok='serviceWorker' in navigator&&'caches' in self, quick=false; if(ok) try{ quick=!!await PACK.js('/_ready'); await navigator.serviceWorker.register('/jaloliddin/sw.js'); }catch(e){ ok=quick&&!!navigator.serviceWorker.controller; }
   ok?load(quick):direct(); }
 /* скачивается только то, чего ещё нет или что изменилось */
