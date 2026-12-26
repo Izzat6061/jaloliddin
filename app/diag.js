@@ -2,7 +2,7 @@
    Пока игра ни разу не вошла — строка с текущим шагом; при сбое — один экран для снимка */
 'use strict';
 window.DG=(()=>{ const U=navigator.userAgent; if(!(/iP(hone|ad|od)/.test(U)||/Mac/.test(U)&&navigator.maxTouchPoints>1)) return null;
-  const VER='4.4.0', T0=performance.now(), ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); v===null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} return null; }, js=k=>{ try{ return JSON.parse(ls(k)); }catch(e){ return null; } }, sec=()=>((performance.now()-T0)/1000);
+  const VER='4.5.0', T0=performance.now(), ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); v===null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(e){} return null; }, js=k=>{ try{ return JSON.parse(ls(k)); }catch(e){ return null; } }, sec=()=>((performance.now()-T0)/1000);
   const W={uz:['Skrinshot qiling','Yuborish','Yopish'],ru:['Сделайте скриншот','Отправить','Закрыть'],en:['Take a screenshot','Send','Close']}[ls('jalal.lang')||(navigator.language||'uz').slice(0,2)]||['Skrinshot qiling','Yuborish','Yopish'];
   const D={g:null}, log=[], errs=[], fails=[], secs=[]; if(ls('jalal.ver')!==VER) ls('jalal.qulash',null); let end=0, at=performance.now(), open=false, live=ls('jalal.kirdi')!=='1'||ls('jalal.ver')!==VER, fps=0, fn=0, played=0, disk='', stuck='';
   /* что было до этого: прошлое открытие могло оборваться, а старая версия — оставить свою причину */
