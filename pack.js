@@ -29,4 +29,13 @@ const PACK=(()=>{ const N='game', open=()=>caches.open(N), js=async k=>{ const r
   const need=async L=>{ const c=await open(), o=[]; for(let i=0;i<L.packs.length;i++){ const r=await c.match('/_pk/'+L.packs[i].k); if(!r||await r.json()!==L.packs[i].h) o.push(i); } return o; };
   /* чего больше нет в игре — убрать */
   async function clean(L){ const c=await open(); for(const q of await c.keys()){ const u=new URL(q.url).pathname; if(u.startsWith('/jaloliddin/g/')&&!(decodeURIComponent(u.slice('/jaloliddin/g/'.length)) in L.m)) await c.delete(q); } }
-  return {open,js,put,list,raw,get,need,clean,del:async k=>(await open()).delete(k)}; })();
+  /* то же самое без службы и без Blob: байты прямо в страницу. Сеть замолчала на 15 секунд — соединение рвётся, и кусок качается дальше с того же места */
+  const soon=(q,ms)=>new Promise((ok,no)=>{ const t=setTimeout(()=>no(new Error('jim')),ms); q.then(v=>{ clearTimeout(t); ok(v); },e=>{ clearTimeout(t); no(e); }); });
+  async function zip(L,i,step,say){ const p=L.packs[i], z=new Uint8Array(p.z); let n=0;
+    for(let a=0;;a++){ const was=n, c=new AbortController(); try{ const r=await soon(fetch('/jaloliddin/p/'+p.f,n?{signal:c.signal,cache:'no-store',headers:{Range:'bytes='+n+'-'}}:{signal:c.signal,cache:a?'reload':'force-cache'}),20000); if(!r.ok) throw Object.assign(new Error('pack'),{status:r.status}); if(n&&r.status!==206){ step(-n); n=0; }
+        const put=v=>{ if(n+v.length>z.length) throw new Error('size'); z.set(v,n); n+=v.length; step(v.length); }; if(r.body&&r.body.getReader){ const R=r.body.getReader(); while(n<z.length){ const {done,value}=await soon(R.read(),15000); if(done) break; put(value); } } else put(new Uint8Array(await soon(r.arrayBuffer(),90000)));
+        if(n!==z.length) throw new Error('size'); c.abort(); return z; }catch(e){ c.abort(); if(e.message==='size'&&n>=z.length){ step(-n); n=0; } if(n>was) a=0; if(a>=4) throw e; say('q'+(a+1)); await new Promise(r=>setTimeout(r,800*(a+1))); } } }
+  async function unzip(z){ if(typeof DecompressionStream!=='undefined') try{ const d=new DecompressionStream('gzip'), w=d.writable.getWriter(); w.write(z).catch(()=>{}); w.close().catch(()=>{}); return new Uint8Array(await soon(new Response(d.readable).arrayBuffer(),12000)); }catch(e){} return gunzip(z); }
+  /* распакованная пачка по файлам: [имя, байты, вид] */
+  function split(u){ const n=new DataView(u.buffer,u.byteOffset,4).getUint32(0), head=JSON.parse(new TextDecoder().decode(u.subarray(4,4+n))), J=[]; let at=4+n; for(const [f,size,type] of head){ J.push([f,u.subarray(at,at+size),type]); at+=size; } if(at!==u.length) throw new Error('size'); return J; }
+  return {open,js,put,list,raw,get,need,clean,soon,zip,unzip,split,del:async k=>(await open()).delete(k)}; })();
