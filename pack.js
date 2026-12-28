@@ -19,9 +19,9 @@ async function gunzip(s){
 /* отработанные байты отдают память сразу: сборщик мусора на телефоне не успевает */
 const free=v=>{ const b=v&&v.buffer; if(b&&b.byteLength===v.byteLength&&b.transfer) try{ b.transfer(0); }catch(e){} };
 const PACK=(()=>{ const N='game', open=()=>caches.open(N), js=async k=>{ const r=await (await open()).match(k); return r?r.json():null; }, put=async(k,v)=>(await open()).put(k,new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}}));
-  const list=async()=>{ const r=await fetch('/jaloliddin/p/list.json',{cache:'no-store'}); if(!r.ok) throw Object.assign(new Error('list'),{status:r.status}); return r.json(); };
+  const list=async()=>{ const r=await fetch('/jaloliddin/p/list.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw Object.assign(new Error('list'),{status:r.status}); return r.json(); };
   /* пачка i: скачать, распаковать, разложить */
-  async function raw(L,i,step){ const p=L.packs[i], r=await fetch('/jaloliddin/p/'+p.f); if(!r.ok) throw Object.assign(new Error('pack'),{status:r.status}); let all;
+  async function raw(L,i,step){ const p=L.packs[i], r=await fetch('/jaloliddin/p/'+p.f,{cache:'no-store'}); if(!r.ok) throw Object.assign(new Error('pack'),{status:r.status}); let all;
     if(typeof DecompressionStream!=='undefined'&&typeof TransformStream!=='undefined'){ const count=new TransformStream({transform(b,c){ if(step) step(b.byteLength); c.enqueue(b); }}); all=await new Response(r.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).blob(); }
     else { const R=r.body.getReader(), z=new Uint8Array(p.z); let n=0; for(;;){ const {done,value}=await R.read(); if(done) break; if(n+value.length>z.length) throw new Error('size'); z.set(value,n); n+=value.length; if(step) step(value.length); } if(n!==p.z) throw new Error('size'); all=new Blob([await gunzip(z)]); }
     const n=new DataView(await all.slice(0,4).arrayBuffer()).getUint32(0), head=JSON.parse(await all.slice(4,4+n).text()); let at=4+n; const jobs=[];

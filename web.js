@@ -1,8 +1,23 @@
-/* Внутри игры на сайте: докачать остальное, пока человек играет, и сохранить всё надолго */
+/* Внутри игры на сайте: докачать остальное, пока человек играет, автообновление и сохранить всё надолго */
 'use strict';
 (()=>{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
   if(typeof screen!=='undefined'&&screen.orientation&&screen.orientation.lock) try{ screen.orientation.lock('landscape').catch(()=>{}); }catch(e){}
   addEventListener('beforeinstallprompt',e=>e.preventDefault());
+  /* Автоматическое обновление на iPhone/PWA: при входе и возврате из фона проверяем list.json и применяем сразу */
+  let chkAt=0, updating=false;
+  async function autoUpdate(){ if(updating||Date.now()-chkAt<45000||typeof PACK==='undefined'||!('caches' in self)) return; chkAt=Date.now();
+    try{ const cur=await PACK.js('/_ready'), L=await PACK.soon(PACK.list(),7000); if(!L||!L.v||!cur||L.v===cur||sessionStorage.getItem('afs_upd')===L.v) return;
+      updating=true; const need=(await PACK.need(L)).filter(i=>L.packs[i].first);
+      for(const i of need) await PACK.get(L,i);
+      await PACK.put('/_list',L); await PACK.put('/_ready',L.v); PACK.clean(L).catch(()=>{});
+      sessionStorage.setItem('afs_upd',L.v);
+      if(typeof mode!=='undefined'&&mode==='play'&&typeof save==='function') try{ save(); }catch(e){}
+      if(typeof toast==='function') try{ toast(typeof LANG!=='undefined'&&LANG==='ru'?'Обновление установлено…':typeof LANG!=='undefined'&&LANG==='en'?'Update installed…':'Yangilanish o‘rnatildi…'); }catch(e){}
+      setTimeout(()=>location.reload(),650);
+    }catch(e){ updating=false; } }
+  setTimeout(autoUpdate,2200);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) autoUpdate(); });
+  addEventListener('pageshow',e=>{ if(e.persisted) autoUpdate(); });
   /* остальное докачивает служба в отдельном потоке, по одной пачке, с передышкой; игра этого не чувствует */
   const ask=i=>new Promise((ok,no)=>{ const w=navigator.serviceWorker.controller; if(!w) return no(new Error('sw')); const c=new MessageChannel(), t=setTimeout(()=>no(new Error('slow')),180000); c.port1.onmessage=e=>{ clearTimeout(t); e.data.ok?ok():no(new Error(e.data.err)); }; w.postMessage({pack:i},[c.port2]); });
   async function rest(){ try{ const L=await PACK.js('/_list'); if(!L) return; for(const i of await PACK.need(L)){ if(L.packs[i].lazy) continue; await ask(i); await new Promise(r=>setTimeout(r,4000)); } }catch(e){ setTimeout(rest,60000); } }
