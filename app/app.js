@@ -21,6 +21,8 @@ async function start(){
   if(!ok) return direct();
   load(quick);
 }
+/* Новые файлы игры: прежние отметки о сбоях больше не в счёт, иначе телефон так и остаётся на самой слабой графике и с пропущенными программами видеочипа */
+function fresh(v){ try{ if(localStorage.getItem('jalal.build')===v) return; for(const k of ['yengil','xato','iz','siz','tarix','kirdi']) localStorage.removeItem('jalal.'+k); sessionStorage.removeItem('jalal.qayt'); localStorage.setItem('jalal.build',v); }catch(e){} }
 /* скачивается только то, чего ещё нет или что изменилось */
 async function load(quick){
   let L;
@@ -41,7 +43,7 @@ async function load(quick){
       if(bad) throw bad;
     }
     said('yozish');
-    await PACK.put('/_list',L); await PACK.put('/_ready',L.v);
+    await PACK.put('/_list',L); await PACK.put('/_ready',L.v); fresh(L.v);
     if(Q.length) PACK.clean(L).catch(()=>{});
     await finish();
   }catch(e){ if(!gone) fail(e.name==='QuotaExceededError'?'room':'net',e); }

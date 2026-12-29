@@ -171,3 +171,29 @@
     location.replace('/jaloliddin/app/');
   };
   box.appendChild(b); })();
+
+/* Чёрный экран или зависшая загрузка: вместо пустоты — отчёт для снимка экрана и выход в прежнюю версию (old/) */
+(()=>{ const errs=[], note=s=>{ s=String(s).slice(0,140); if(errs.length<4&&!errs.includes(s)) errs.push(s); };
+  addEventListener('error',e=>note((e.message||'?')+' '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0)));
+  addEventListener('unhandledrejection',e=>note(e.reason&&e.reason.message||e.reason));
+  const W={uz:['Ekran qorami? Shu oynani rasmga olib yuboring','Oldingi versiyani ochish','Yopish'],ru:['Чёрный экран? Сделайте снимок этого окна и пришлите','Открыть прежнюю версию','Закрыть'],en:['Black screen? Send a screenshot of this box','Open the previous version','Close']};
+  let shown=false;
+  function report(why){
+    if(shown) return; shown=true;
+    const get=k=>{ try{ return localStorage.getItem(k)||'-'; }catch(e){ return '?'; } };
+    let info=why;
+    try{ info+=' · '+mode+' '+BACK.at_+' '+BACK.why+' · LITE '+LITE+' · '+glc.width+'x'+glc.height+' · lost '+gl.isContextLost(); }catch(e){ info+=' · '+e.message; }
+    info+=' · '+get('jalal.xato')+' · siz '+get('jalal.siz')+' · '+(navigator.userAgent.match(/OS [0-9_]+/)||[''])[0]+' '+screen.width+'x'+screen.height+(errs.length?' · '+errs.join(' | '):'');
+    let w=W.uz; try{ w=W[LANG]||W.en; }catch(e){}
+    const box=document.createElement('div'), h=document.createElement('b'), p=document.createElement('div');
+    box.id='bDark'; box.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:min(88vw,520px);max-height:88vh;overflow:auto;display:grid;gap:10px;padding:16px;text-align:center;background:#1b120a;border:2px solid #dcb45e;border-radius:12px;color:#f6dca0;font:600 15px/1.35 system-ui,sans-serif;-webkit-user-select:text;user-select:text';
+    h.textContent=w[0]; p.textContent=info; p.style.cssText='font:12px/1.4 ui-monospace,monospace;word-break:break-word';
+    box.append(h,p);
+    for(const [label,fn] of [[w[1],()=>{ top.location.href='/jaloliddin/old/app/'; }],[w[2],()=>box.remove()]]){ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.style.cssText='font:700 16px/1 system-ui,sans-serif;padding:14px;border-radius:10px;border:1px solid #dcb45e;background:#74141f;color:#fff4d8'; b.onclick=fn; box.appendChild(b); }
+    document.body.appendChild(box);
+  }
+  if(typeof step==='function'){ const run=step; let n=0, dark=0;   /* картинку можно проверить только сразу после того, как кадр нарисован */
+    window.step=function(dt){ run(dt); if(shown||++n%20) return;
+      try{ if(mode!=='play'||paused||rotated||MAP.open||SHEET.open||document.hidden||!$('load').hidden||gl.isContextLost()){ dark=0; return; } dark=blackNow()?dark+1:0; if(dark>=8) report('black'); }catch(e){ note(e.message); } }; }
+  const hung=()=>{ if(document.hidden) return setTimeout(hung,10000); try{ if(typeof mode==='undefined'||!$('load').hidden) report('hang'); }catch(e){ report('hang '+e.message); } };
+  setTimeout(hung,60000); })();
