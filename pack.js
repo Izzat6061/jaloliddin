@@ -41,3 +41,118 @@ const PACK=(()=>{ const N='game', open=()=>caches.open(N), js=async k=>{ const r
   /* распакованная пачка по файлам: [имя, байты, вид] */
   function split(u){ const n=new DataView(u.buffer,u.byteOffset,4).getUint32(0), head=JSON.parse(new TextDecoder().decode(u.subarray(4,4+n))), J=[]; let at=4+n; for(const [f,size,type] of head){ J.push([f,u.subarray(at,at+size),type]); at+=size; } if(at!==u.length) throw new Error('size'); return J; }
   return {open,js,put,list,raw,get,need,clean,soon,zip,unzip,split,del:async k=>(await open()).delete(k)}; })();
+
+/* Автоматический мост сохранений Safari <-> Экран «Домой» (iOS PWA): сжатые cookie + URL hash fallback */
+if(typeof window!=='undefined'&&typeof document!=='undefined'){
+  window.SAVE_BRIDGE=(()=>{
+    const KEY='jalal2-save', CHUNK=3000, MAXC=2;
+    let lastHash='';
+    const b64u=u=>{ let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode(...u.subarray(i,i+8192)); return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
+    const u64b=s=>{ const p=s.replace(/-/g,'+').replace(/_/g,'/'), b=atob(p+'==='.slice((p.length+3)%4)), o=new Uint8Array(b.length); for(let i=0;i<b.length;i++) o[i]=b.charCodeAt(i); return o; };
+    const rnd=v=>typeof v==='number'&&isFinite(v)&&Math.floor(v)!==v?Math.round(v*10)/10:v;
+    const compact=(raw,trimNews)=>{
+      let o=typeof raw==='string'?JSON.parse(raw):raw;
+      if(o&&o.game==='jaloliddin'&&o.save) o=o.save;
+      if(!o||!o.cities||!o.army) return null;
+      const c=JSON.parse(JSON.stringify(o,(k,v)=>k==='live'?undefined:rnd(v)));
+      if(Array.isArray(c.news)) c.news=trimNews?[]:c.news.slice(0,10);
+      return JSON.stringify(c);
+    };
+    async function gz(str){
+      const bytes=new TextEncoder().encode(str);
+      if(typeof CompressionStream==='undefined') return null;
+      const cs=new CompressionStream('gzip'), w=cs.writable.getWriter();
+      w.write(bytes).catch(()=>{}); w.close().catch(()=>{});
+      const buf=await new Response(cs.readable).arrayBuffer();
+      return 'g.'+b64u(new Uint8Array(buf));
+    }
+    async function pack(raw){
+      try{
+        let s=compact(raw,false); if(!s) return null;
+        let out=await gz(s);
+        if(out&&out.length>CHUNK*MAXC){ s=compact(raw,true); out=await gz(s); }
+        if(out&&out.length<=CHUNK*MAXC) return out;
+        if(!out){ const j='j.'+encodeURIComponent(s); if(j.length<=CHUNK*MAXC) return j; }
+      }catch(e){}
+      return null;
+    }
+    async function unpack(str){
+      if(!str||typeof str!=='string') return null;
+      try{
+        let txt=null;
+        if(str.startsWith('g.')){ const u=await PACK.unzip(u64b(str.slice(2))); txt=new TextDecoder().decode(u); }
+        else if(str.startsWith('j.')){ txt=decodeURIComponent(str.slice(2)); }
+        if(!txt) return null;
+        const o=JSON.parse(txt);
+        return o&&o.cities&&o.army?JSON.stringify(o):null;
+      }catch(e){ return null; }
+    }
+    const ckAttr=()=>'; path=/jaloliddin; max-age=31536000; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+    function writeCookie(packed){
+      if(!packed||packed.length>CHUNK*MAXC) return false;
+      try{
+        const n=Math.ceil(packed.length/CHUNK), a=ckAttr();
+        for(let i=0;i<n;i++) document.cookie='jal_s'+i+'='+packed.slice(i*CHUNK,(i+1)*CHUNK)+a;
+        for(let i=n;i<MAXC;i++) document.cookie='jal_s'+i+'=; path=/jaloliddin; max-age=0; SameSite=Lax'+(location.protocol==='https:'?'; Secure':'');
+        document.cookie='jal_s_n='+n+a;
+        return true;
+      }catch(e){ return false; }
+    }
+    function readCookie(){
+      try{
+        const m={};
+        for(const p of document.cookie.split(';')){ const i=p.indexOf('='); if(i>0) m[p.slice(0,i).trim()]=p.slice(i+1).trim(); }
+        const n=parseInt(m.jal_s_n,10);
+        if(!n||n<1||n>MAXC) return null;
+        let out='';
+        for(let i=0;i<n;i++){ if(!m['jal_s'+i]) return null; out+=m['jal_s'+i]; }
+        return out;
+      }catch(e){ return null; }
+    }
+    function readHash(){
+      try{
+        const h=location.hash||'';
+        const m=h.match(/[#&]s=([gj]\.[A-Za-z0-9._%-]+)/);
+        return m?m[1]:null;
+      }catch(e){ return null; }
+    }
+    async function sync(raw){
+      if(!raw||typeof raw!=='string'||raw.length<40) return false;
+      const sig=raw.length+':'+raw.slice(0,64)+':'+raw.slice(-64);
+      if(sig===lastHash) return true;
+      const p=await pack(raw);
+      if(!p) return false;
+      lastHash=sig;
+      return writeCookie(p);
+    }
+    async function restore(){
+      const h=readHash();
+      if(h){
+        const j=await unpack(h);
+        if(j){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} return j; }
+      }
+      const c=readCookie();
+      if(c){
+        const j=await unpack(c);
+        if(j) return j;
+      }
+      return null;
+    }
+    async function preRestoreToLocal(){
+      try{
+        const cur=localStorage.getItem(KEY);
+        if(cur&&cur.length>40){
+          try{ const o=JSON.parse(cur); if(o&&o.cities&&o.army){ await sync(cur); return true; } }catch(e){}
+        }
+        const got=await restore();
+        if(got){
+          localStorage.setItem(KEY,got);
+          await sync(got);
+          return true;
+        }
+      }catch(e){}
+      return false;
+    }
+    return {pack,unpack,writeCookie,readCookie,sync,restore,preRestoreToLocal};
+  })();
+}

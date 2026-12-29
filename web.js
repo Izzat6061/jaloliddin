@@ -12,16 +12,26 @@
   window.__saveBackup=async function(json){
     if(!json||typeof json!=='string') return;
     idbPut(json);
+    if(window.SAVE_BRIDGE) window.SAVE_BRIDGE.sync(json).catch(()=>{});
     if('caches' in self) try{ const c=await caches.open('game'); await c.put('/_save',new Response(json,{headers:{'content-type':'application/json'}})); }catch(e){}
   };
 
+  /* При сворачивании или нажатии «На экран Домой» сразу сохраняем прогресс во все 4 хранилища (включая cookie-мост) */
+  const flushSave=()=>{ try{ if(typeof mode!=='undefined'&&mode==='play'&&typeof save==='function') save(); else if(typeof SAVE_KEY!=='undefined'){ const v=localStorage.getItem(SAVE_KEY); if(v&&window.__saveBackup) window.__saveBackup(v); } }catch(e){} };
+  addEventListener('pagehide',flushSave);
+  document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushSave(); });
+
   window.__autoRestoreSave=async function(){
     if(typeof SAVE_KEY==='undefined'||typeof loadState!=='function') return false;
-    /* Если сохранение уже есть в localStorage — зеркалируем его в резерв и всё готово */
+    /* Если сохранение уже есть в localStorage — зеркалируем его во все резервы (IDB + Cache + Cookie-мост) и всё готово */
     const cur=localStorage.getItem(SAVE_KEY);
     if(cur&&loadState()){ window.__saveBackup(cur); return true; }
-    /* Иначе автоматически ищем старое сохранение: старые ключи localStorage -> CacheStorage -> IndexedDB */
+    /* Иначе автоматически ищем сохранение: Cookie-мост Safari->Домой / #s= -> старые ключи localStorage -> CacheStorage -> IndexedDB */
     const candidates=[];
+    if(window.SAVE_BRIDGE) try{
+      const bridged=await window.SAVE_BRIDGE.restore();
+      if(bridged&&bridged.length>40) candidates.push(bridged);
+    }catch(e){}
     try{
       for(const k of ['jalal-save','jalal1-save','jalal_save','jalal2_save']){ const v=localStorage.getItem(k); if(v&&v.length>40) candidates.push(v); }
       for(let i=0;i<localStorage.length;i++){
@@ -47,7 +57,7 @@
         localStorage.setItem(SAVE_KEY,s);
         if(loadState()){
           window.__saveBackup(s);
-          if(typeof toast==='function') try{ toast(typeof LANG!=='undefined'&&LANG==='ru'?'Сохранение найдено и восстановлено!':typeof LANG!=='undefined'&&LANG==='en'?'Saved game automatically restored!':'Eski saqlangan o‘yin avtomatik tiklandi!'); }catch(e){}
+          if(typeof toast==='function') try{ toast(typeof LANG!=='undefined'&&LANG==='ru'?'Сохранение автоматически восстановлено!':typeof LANG!=='undefined'&&LANG==='en'?'Saved game automatically restored!':'Saqlangan o‘yin avtomatik tiklandi!'); }catch(e){}
           return true;
         }
       }catch(e){}
@@ -158,57 +168,3 @@
     body.insertBefore(row,body.children[1]||null);
   };
 })();
-
-/* Замок поворота на айфоне: экран «поверните телефон» сам не уйдёт никогда. Кнопка переоткрывает игру в рамке, лежащей на боку (app/direct.js) */
-(()=>{ const box=document.getElementById('rotate'), ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
-  if(!box||!ios||self!==top) return;
-  const W={uz:'Burilmayaptimi? Shunday o‘ynash',ru:'Не поворачивается? Играть так',en:'Not turning? Play like this'};
-  const b=document.createElement('button'), s=document.createElement('span');
-  b.type='button'; b.id='bSide'; b.className='gem sm gold'; s.textContent=W[typeof LANG!=='undefined'?LANG:'uz']||W.en; b.appendChild(s);
-  b.onclick=()=>{
-    if(typeof mode!=='undefined'&&mode==='play'&&typeof save==='function') try{ save(); }catch(e){}
-    try{ localStorage.setItem('jalal.bok','1'); }catch(e){ return; }
-    location.replace('/jaloliddin/app/');
-  };
-  box.appendChild(b); })();
-
-/* Чёрный экран или зависшая загрузка: вместо пустоты — отчёт для снимка экрана и выход в прежнюю версию (old/).
-   Открывается сам, а если нет — касанием тремя пальцами */
-(()=>{ const errs=[], note=s=>{ s=String(s).slice(0,140); if(errs.length<4&&!errs.includes(s)) errs.push(s); };
-  addEventListener('error',e=>note((e.message||'?')+' '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0)));
-  addEventListener('unhandledrejection',e=>note(e.reason&&e.reason.message||e.reason));
-  const W={uz:['Ekran qorami? Shu oynani rasmga olib yuboring','Oldingi versiyani ochish','Yopish'],ru:['Чёрный экран? Сделайте снимок этого окна и пришлите','Открыть прежнюю версию','Закрыть'],en:['Black screen? Send a screenshot of this box','Open the previous version','Close']};
-  const el=id=>document.getElementById(id);
-  const on=id=>{ const e=el(id); return !!e&&!e.hidden; }, lit=id=>{ const e=el(id); return !!e&&e.classList.contains('on'); };
-  const layers=()=>{ const o=['load','title'].filter(on).concat(['veil','fade'].filter(lit)); try{ if(rotated) o.push('rotate'); if(SHEET.open) o.push('sheet'); if(MAP.open) o.push('map'); }catch(e){} return o.join('+')||'-'; };
-  let quiet=false, frames=0, dark=0;
-  function report(why,asked){
-    if(el('bDark')||(quiet&&!asked)) return;
-    const get=k=>{ try{ return localStorage.getItem(k)||'-'; }catch(e){ return '?'; } };
-    let info=why;
-    try{ info+=' · '+mode+' '+BACK.at_+' '+BACK.why+' · LITE '+LITE+' · '+glc.width+'x'+glc.height+' · lost '+gl.isContextLost(); }catch(e){ info+=' · '+e.message; }
-    info+=' · f'+frames+' d'+dark+' · '+layers()+' · '+get('jalal.xato')+' · siz '+get('jalal.siz')+' · '+(navigator.userAgent.match(/OS [0-9_]+/)||[''])[0]+' '+screen.width+'x'+screen.height+(errs.length?' · '+errs.join(' | '):'');
-    let w=W.uz; try{ w=W[LANG]||W.en; }catch(e){}
-    const box=document.createElement('div'), h=document.createElement('b'), p=document.createElement('div');
-    box.id='bDark'; box.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10000;width:min(88vw,520px);max-height:88vh;overflow:auto;display:grid;gap:10px;padding:16px;text-align:center;background:#1b120a;border:2px solid #dcb45e;border-radius:12px;color:#f6dca0;font:600 15px/1.35 system-ui,sans-serif;-webkit-user-select:text;user-select:text';
-    h.textContent=w[0]; p.textContent=info; p.style.cssText='font:12px/1.4 ui-monospace,monospace;word-break:break-word';
-    box.append(h,p);
-    for(const [label,fn] of [[w[1],()=>{ top.location.href='/jaloliddin/old/app/'; }],[w[2],()=>{ quiet=true; box.remove(); }]]){ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.style.cssText='font:700 16px/1 system-ui,sans-serif;padding:14px;border-radius:10px;border:1px solid #dcb45e;background:#74141f;color:#fff4d8'; b.onclick=fn; box.appendChild(b); }
-    document.body.appendChild(box);
-  }
-  addEventListener('touchstart',e=>{ if(e.touches.length>=3) report('tap',true); },{capture:true,passive:true});
-  if(typeof step==='function'){ const run=step;   /* картинку можно проверить только сразу после того, как кадр нарисован */
-    window.step=function(dt){ run(dt); if(++frames%20) return;
-      try{ if(mode!=='play'||paused||rotated||MAP.open||SHEET.open||document.hidden||!el('load').hidden||gl.isContextLost()){ dark=0; return; } dark=blackNow()?dark+1:0; if(dark>=8) report('black'); }catch(e){ note(e.message); } }; }
-  /* раз в 3 секунды: сколько проверок подряд держится каждая беда */
-  const count={}, held=(k,bad,need)=>{ count[k]=bad?(count[k]||0)+1:0; if(count[k]===need) report(k); };
-  let was=-1;
-  setInterval(()=>{ if(document.hidden){ for(const k in count) count[k]=0; was=-1; return; }
-    try{
-      held('hang',on('load'),15);
-      held('empty',mode!=='play'&&!on('load')&&!on('title')&&!on('lanWrap'),5);
-      held('veil',lit('veil')||lit('fade'),7);
-      held('stop',mode==='play'&&!on('load')&&frames===was,4);
-      held('lost',!!gl&&gl.isContextLost(),4);
-      was=frames;
-    }catch(e){ note(e.message); held('broken',true,5); } },3000); })();
