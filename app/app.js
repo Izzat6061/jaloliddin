@@ -4,7 +4,7 @@ const see=id=>{ for(const s of ['sLoad','sErr']) $(s).hidden=s!==id; }; let why=
 let alive=Date.now(), gone=false;
 const said=s=>{ alive=Date.now(); if(window.DG) DG.step(s); },
 fail=(k,e)=>{ if(window.DG&&(k!=='net'||navigator.onLine)) DG.fail('yuklash '+k+(e?': '+(e.name||'')+' '+(e.message||''):'')); why=k; $('err').textContent=t(k); see('sErr'); },
-play=()=>{ if(gone) return; gone=true; if(!localStorage.getItem('jalal.lang')) localStorage.setItem('jalal.lang',LG); try{ sessionStorage.removeItem('sw_re'); }catch(e){} location.replace('/jaloliddin/g/index.html'); };
+play=()=>{ if(gone) return; gone=true; if(!localStorage.getItem('jalal.lang')) localStorage.setItem('jalal.lang',LG); try{ sessionStorage.removeItem('sw_re'); }catch(e){} (IOS&&self===top&&SIDE())?stageOn('/jaloliddin/g/index.html'):location.replace('/jaloliddin/g/index.html'); };
 async function start(){
   { const g=document.createElement('canvas').getContext('webgl2'); if(!g) return fail('old'); const x=g.getExtension('WEBGL_lose_context'); if(x) x.loseContext(); }
   said('webgl bor');

@@ -158,3 +158,16 @@
     body.insertBefore(row,body.children[1]||null);
   };
 })();
+
+/* Замок поворота на айфоне: экран «поверните телефон» сам не уйдёт никогда. Кнопка переоткрывает игру в рамке, лежащей на боку (app/direct.js) */
+(()=>{ const box=document.getElementById('rotate'), ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+  if(!box||!ios||self!==top) return;
+  const W={uz:'Burilmayaptimi? Shunday o‘ynash',ru:'Не поворачивается? Играть так',en:'Not turning? Play like this'};
+  const b=document.createElement('button'), s=document.createElement('span');
+  b.type='button'; b.id='bSide'; b.className='gem sm gold'; s.textContent=W[typeof LANG!=='undefined'?LANG:'uz']||W.en; b.appendChild(s);
+  b.onclick=()=>{
+    if(typeof mode!=='undefined'&&mode==='play'&&typeof save==='function') try{ save(); }catch(e){}
+    try{ localStorage.setItem('jalal.bok','1'); }catch(e){ return; }
+    location.replace('/jaloliddin/app/');
+  };
+  box.appendChild(b); })();

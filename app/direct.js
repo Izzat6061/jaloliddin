@@ -1,26 +1,32 @@
 /* Окна внутри Telegram, Instagram и других программ (и старые телефоны) не дают сайту службу. Тогда игра идёт прямо на этой странице:
    файлы лежат в памяти телефона (IndexedDB), а игра открывается в рамке на весь экран */
 'use strict';
-/* Игра в рамке на весь экран: в вертикальном положении показывает подсказку повернуть экран, при повороте — чистый полный экран без CSS-поворота */
+/* Игра в рамке на весь экран: в вертикальном положении показывает подсказку повернуть экран, при повороте — чистый полный экран без CSS-поворота.
+   Если на телефоне включён замок поворота, экран не повернётся никогда: тогда игрок нажимает кнопку, и рамка ложится на бок */
+const SIDE=()=>{ try{ return localStorage.getItem('jalal.bok')==='1'; }catch(e){ return false; } };
 function stageOn(src){
+  let bok=SIDE();
   const F=document.createElement('iframe'), edge=document.createElement('div'), rot=document.createElement('div');
   edge.style.cssText='position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
   rot.style.cssText='position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center;background:radial-gradient(circle at 50% 42%,#24180d,#0e0a07 72%);color:#f6dca0;font:700 22px/1.3 H,serif';
-  rot.innerHTML='<svg style="width:76px;height:76px;fill:none;stroke:#e9c97c;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;animation:rotPh 2.2s ease-in-out infinite" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M18 11v2"/></svg><span>'+t('rot')+'</span>';
+  rot.innerHTML='<svg style="width:76px;height:76px;fill:none;stroke:#e9c97c;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;animation:rotPh 2.2s ease-in-out infinite" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M18 11v2"/></svg><span>'+t('rot')+'</span><button type="button" style="width:min(100%,360px)">'+t('side')+'</button>';
   document.body.appendChild(edge); document.body.appendChild(rot);
   const fit=()=>{
-    const w=innerWidth, h=innerHeight, side=h>w, s=F.style, c=getComputedStyle(edge), P=['top','right','bottom','left'], v=P.map(k=>c.getPropertyValue('padding-'+k));
-    s.width=w+'px'; s.height=h+'px'; s.transform='none';
-    rot.style.display=side?'flex':'none';
+    const w=innerWidth, h=innerHeight, side=h>w, turn=side&&bok, s=F.style, c=getComputedStyle(edge), P=['top','right','bottom','left'], v=P.map(k=>c.getPropertyValue('padding-'+k));
+    s.width=(turn?h:w)+'px'; s.height=(turn?w:h)+'px'; s.transform=turn?'translateX('+w+'px) rotate(90deg)':'none';
+    rot.style.display=side&&!turn?'flex':'none';
     const r=F.contentDocument&&F.contentDocument.documentElement;
-    if(r) P.forEach((k,i)=>r.style.setProperty('--sa-'+k,v[i]));
+    if(r) P.forEach((k,i)=>r.style.setProperty('--sa-'+k,v[turn?(i+1)%4:i]));
     scrollTo(0,0);
   };
   window.FIT=fit;
   F.allow='autoplay; fullscreen; web-share';
   F.style.cssText='position:fixed;left:0;top:0;border:0;z-index:9;background:#0e0a07;transform-origin:0 0';
   document.documentElement.style.cssText='overflow:hidden;overscroll-behavior:none;height:100%;height:100dvh';
-  F.onload=()=>{ fit(); F.contentWindow.focus(); };
+  rot.querySelector('button').onclick=()=>{ bok=true; try{ localStorage.setItem('jalal.bok','1'); }catch(e){} fit(); F.contentWindow.focus(); };
+  F.onload=()=>{ let at=''; try{ at=F.contentWindow.location.pathname; }catch(e){}
+    if(at==='/jaloliddin/app/') return location.replace(src);   /* служба не отдала игру в рамку: открываем игру без рамки */
+    fit(); F.contentWindow.focus(); };
   for(const e of ['resize','orientationchange']) addEventListener(e,()=>{ fit(); setTimeout(fit,200); setTimeout(fit,600); });
   if(self.visualViewport) visualViewport.addEventListener('resize',fit);
   if(window.DG) DG.step('ramka');
