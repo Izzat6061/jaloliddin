@@ -83,10 +83,10 @@
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden) autoUpdate(); });
   addEventListener('pageshow',e=>{ if(e.persisted) autoUpdate(); });
 
-  /* остальное докачивает служба в отдельном потоке, по одной пачке, с передышкой; игра этого не чувствует */
+  /* На iOS не качаем 70-140 МБ пачек c0..c9 в фоне во время 3D-игры (иначе Jetsam убивает GPUProcess -> чёрный экран); sw.js сам подтянет нужное по требованию */
   const ask=i=>new Promise((ok,no)=>{ const w=navigator.serviceWorker.controller; if(!w) return no(new Error('sw')); const c=new MessageChannel(), t=setTimeout(()=>no(new Error('slow')),180000); c.port1.onmessage=e=>{ clearTimeout(t); e.data.ok?ok():no(new Error(e.data.err)); }; w.postMessage({pack:i},[c.port2]); });
   async function rest(){ try{ const L=await PACK.js('/_list'); if(!L) return; for(const i of await PACK.need(L)){ if(L.packs[i].lazy) continue; await ask(i); await new Promise(r=>setTimeout(r,4000)); } }catch(e){ setTimeout(rest,60000); } }
-  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1; let calm=0; const when=()=>{ if(!ios||(calm=typeof mode!=='undefined'&&mode==='play'&&!ENTER?calm+1:0)>4) return rest(); setTimeout(when,5000); }; setTimeout(when,ios?5000:15000); })();
+  const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1; if(!ios) setTimeout(rest,15000); })();
 
 /* Сохранение и восстановление из файла: мгновенно без reload (никакого чёрного экрана на iOS!) */
 (()=>{ if(typeof settingsSheet!=='function'||typeof SAVE_KEY==='undefined') return;
